@@ -18,19 +18,86 @@ class Perusahaan extends CI_Controller
             exit;
         }
         $this->load->model('system/M_perusahaan_system', 'system_company');
+        $this->load->model('system/M_token_integrasi', 'integration_token');
     }
 
     public function index()
+    {
+        $this->tampilkan();
+    }
+
+    private function tampilkan($new_token = null)
     {
         $token = $this->session->userdata('system_form_token');
         if (!is_string($token) || $token === '') {
             $token = bin2hex(random_bytes(32));
             $this->session->set_userdata('system_form_token', $token);
         }
+        try {
+            $integration_tokens = $this->integration_token->daftar();
+            $integration_error = null;
+        } catch (RuntimeException $e) {
+            log_message('error', 'Daftar token integrasi: ' . $e->getMessage());
+            $integration_tokens = array();
+            $integration_error = 'Token integrasi tidak tersedia. Periksa database dan migrasi token.';
+        }
+        $this->output->set_header('Cache-Control: no-store, private');
+        $this->output->set_header('Referrer-Policy: no-referrer');
         $this->load->view('system/perusahaan', array(
             'companies' => $this->system_company->daftar(),
-            'form_token' => $token
+            'form_token' => $token,
+            'integration_tokens' => $integration_tokens,
+            'integration_error' => $integration_error,
+            'new_integration_token' => $new_token
         ));
+    }
+
+    public function buat_token()
+    {
+        $this->verify_form();
+        $company = $this->input->post('id_perusahaan');
+        $name = $this->input->post('nama_integrasi');
+        if (!is_string($company) || !ctype_digit($company) || (int) $company < 1
+            || !is_string($name) || trim($name) === '' || mb_strlen(trim($name)) > 100) {
+            $this->fail('Pilih perusahaan dan isi nama integrasi maksimal 100 karakter.');
+            return;
+        }
+        try {
+            $secret = 'cbt_' . bin2hex(random_bytes(32));
+            $this->integration_token->buat((int) $company, trim($name), hash('sha256', $secret),
+                (int) $this->session->userdata('id_system_admin'));
+        } catch (DomainException $e) {
+            $this->fail($e->getMessage());
+            return;
+        } catch (Throwable $e) {
+            log_message('error', 'Gagal membuat token integrasi: ' . $e->getMessage());
+            $this->fail('Token gagal dibuat. Periksa database dan migrasi token.');
+            return;
+        }
+        $this->session->unset_userdata('system_form_token');
+        $this->tampilkan($secret);
+    }
+
+    public function cabut_token()
+    {
+        $this->verify_form();
+        $id = $this->input->post('id_token');
+        if (!is_string($id) || !ctype_digit($id) || (int) $id < 1) {
+            $this->fail('ID token tidak valid.');
+            return;
+        }
+        try {
+            $this->integration_token->cabut((int) $id, (int) $this->session->userdata('id_system_admin'));
+        } catch (DomainException $e) {
+            $this->fail($e->getMessage());
+            return;
+        } catch (RuntimeException $e) {
+            log_message('error', 'Gagal mencabut token integrasi: ' . $e->getMessage());
+            $this->fail('Token gagal dicabut. Periksa database dan migrasi token.');
+            return;
+        }
+        $this->session->set_flashdata('success', 'Token integrasi berhasil dicabut.');
+        redirect('system/perusahaan');
     }
 
     public function simpan()

@@ -55,6 +55,75 @@
         <?php if ($this->session->flashdata('error')): ?>
             <div class="alert alert-danger" role="alert"><?= html_escape($this->session->flashdata('error')) ?></div>
         <?php endif; ?>
+        <?php if ($new_integration_token !== null): ?>
+            <div class="alert alert-warning" role="status">
+                <strong>Token berhasil dibuat. Salin sekarang; token tidak dapat dilihat lagi.</strong>
+                <p>Bagikan melalui saluran aman. Jika hilang, cabut token dan buat yang baru.</p>
+                <input class="form-control" type="text" readonly value="<?= html_escape($new_integration_token) ?>" aria-label="Token integrasi baru" onclick="this.select()">
+            </div>
+        <?php endif; ?>
+        <section class="system-panel">
+            <h2>Token Integrasi</h2>
+            <p class="help">Token berlaku sampai dicabut dan hanya memiliki izin uji koneksi. Data bisnis belum tersedia melalui API.</p>
+            <?php if ($integration_error): ?>
+                <div class="alert alert-danger" role="alert"><?= html_escape($integration_error) ?></div>
+            <?php else: ?>
+                <form action="<?= site_url('system/perusahaan/buat_token') ?>" method="post">
+                    <input type="hidden" name="system_form_token" value="<?= html_escape($form_token) ?>">
+                    <?php if ($this->config->item('csrf_protection')): ?>
+                        <input type="hidden" name="<?= html_escape($this->security->get_csrf_token_name()) ?>" value="<?= html_escape($this->security->get_csrf_hash()) ?>">
+                    <?php endif; ?>
+                    <div class="row">
+                        <div class="col-sm-5"><div class="form-group">
+                            <label for="integrasi_perusahaan">Perusahaan</label>
+                            <select class="form-control" id="integrasi_perusahaan" name="id_perusahaan" required>
+                                <option value="">Pilih perusahaan</option>
+                                <?php foreach ($companies as $company): ?>
+                                    <option value="<?= (int) $company->id_perusahaan ?>"><?= html_escape($company->nama_perusahaan) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div></div>
+                        <div class="col-sm-5"><div class="form-group">
+                            <label for="nama_integrasi">Nama aplikasi / integrasi</label>
+                            <input class="form-control" id="nama_integrasi" name="nama_integrasi" maxlength="100" required>
+                        </div></div>
+                    </div>
+                    <button class="btn btn-primary" type="submit">Buat Token</button>
+                </form>
+                <hr>
+                <?php if (!$integration_tokens): ?>
+                    <p>Belum ada token integrasi.</p>
+                <?php else: ?>
+                    <div class="table-responsive"><table class="table table-striped">
+                        <thead><tr><th>Perusahaan</th><th>Integrasi</th><th>Izin</th><th>Dibuat</th><th>Terakhir digunakan</th><th>Status</th><th>Tindakan</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($integration_tokens as $integration): ?>
+                            <tr>
+                                <td><?= html_escape($integration->nama_perusahaan) ?></td>
+                                <td><?= html_escape($integration->nama) ?></td>
+                                <td><?= html_escape($integration->izin) ?></td>
+                                <td><?= html_escape($integration->dibuat_pada) ?></td>
+                                <td><?= html_escape($integration->digunakan_pada ?: '-') ?></td>
+                                <td><?= $integration->dicabut_pada ? 'Dicabut' : 'Aktif' ?></td>
+                                <td>
+                                    <?php if (!$integration->dicabut_pada): ?>
+                                        <form action="<?= site_url('system/perusahaan/cabut_token') ?>" method="post" onsubmit="return confirm('Cabut token ini? Aplikasi terkait tidak dapat menggunakannya lagi.');">
+                                            <input type="hidden" name="system_form_token" value="<?= html_escape($form_token) ?>">
+                                            <input type="hidden" name="id_token" value="<?= (int) $integration->id_token ?>">
+                                            <?php if ($this->config->item('csrf_protection')): ?>
+                                                <input type="hidden" name="<?= html_escape($this->security->get_csrf_token_name()) ?>" value="<?= html_escape($this->security->get_csrf_hash()) ?>">
+                                            <?php endif; ?>
+                                            <button class="btn btn-danger btn-sm" type="submit">Cabut</button>
+                                        </form>
+                                    <?php else: ?>-<?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table></div>
+                <?php endif; ?>
+            <?php endif; ?>
+        </section>
         <section class="system-panel">
             <h2>Tambah Perusahaan</h2>
             <p class="help">Setiap perusahaan dibuat bersama satu admin dan salinan master akun dari perusahaan ID 1.</p>

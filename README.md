@@ -88,6 +88,34 @@ CSRF global masih perlu disiapkan terpisah untuk seluruh modul.
 
 ## System admin dan perusahaan
 
+### Token integrasi API
+
+Setelah mencadangkan database, jalankan `application/sql/20261127_token_integrasi.sql`
+sekali pada database aplikasi. System Admin dapat membuat dan mencabut token melalui
+halaman perusahaan. Pilih perusahaan dan beri nama integrasi; setiap token hanya
+ditampilkan sekali. Salin melalui saluran aman. Jika hilang atau diduga bocor,
+cabut token dan buat yang baru. Token tidak kedaluwarsa otomatis. Database hanya
+menyimpan hash SHA-256 token, bukan token asli.
+
+Saat ini token hanya memiliki izin `koneksi`: tidak tersedia akses ke data jasa,
+penjualan, gaji, atau transaksi. Uji dari server aplikasi lain menggunakan:
+
+```http
+GET /api/koneksi HTTP/1.1
+Authorization: Bearer <token>
+```
+
+Gunakan URL dasar aplikasi dan `index.php/api/koneksi` jika rewrite tidak
+tersedia. Respons JSON berisi `status`, `message`, `id_perusahaan` yang
+ditentukan oleh token, dan `izin`. Token tidak valid atau dicabut menghasilkan
+HTTP 401; kegagalan database menghasilkan HTTP 503. Konfigurasi server/proxy
+harus meneruskan header `Authorization` ke PHP. Wajib gunakan HTTPS untuk
+halaman System Admin dan API, termasuk koneksi di belakang proxy yang tepercaya;
+jangan menyimpan token di URL, browser, log, atau kode sumber. Batasi akses ke
+pengaturan dan penyimpanan token di aplikasi pemanggil, serta terapkan pembatasan
+laju dan pemantauan pada server/proxy. Endpoint ini belum menyediakan antrean,
+sinkronisasi, atau pemrosesan transaksi.
+
 System admin masuk melalui halaman login biasa dengan username `system`. Akunnya
 disimpan di tabel `pengguna` dengan `id_perusahaan` NULL dan role `admin`, tanpa
 akses ke modul perusahaan. Cadangkan database dan jalankan
