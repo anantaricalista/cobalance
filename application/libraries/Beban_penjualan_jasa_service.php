@@ -33,6 +33,9 @@ class Beban_penjualan_jasa_service
             LEFT JOIN pelanggan p ON p.id_perusahaan=t.id_perusahaan AND p.id_pelanggan=t.id_pelanggan
             WHERE t.id_perusahaan=? AND t.jenis_transaksi='penjualan' AND t.status='diposting'
                 AND pr.tipe_produk='jasa'
+                AND EXISTS (SELECT 1 FROM transaksi_jurnal tj
+                    WHERE tj.id_perusahaan=t.id_perusahaan AND tj.id_transaksi=t.id_transaksi
+                    AND tj.jenis_jurnal='posting')
             ORDER BY t.tanggal DESC, t.id_transaksi DESC, d.id_detail_transaksi", array($company));
         $this->ok($query);
         return $query->result();
