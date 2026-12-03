@@ -1,3 +1,15 @@
+<style>
+    #service-sales-table { min-width: 1320px; table-layout: fixed; }
+    #service-sales-table col.sale-reference, #service-sales-table col.sale-customer { width: 14%; }
+    #service-sales-table col.sale-service { width: 13%; }
+    #service-sales-table col.sale-amount { width: 17%; }
+    #service-sales-table col.sale-action { width: 8%; }
+    #service-sales-table th { white-space: normal; }
+    #service-sales-table td { overflow-wrap: break-word; }
+    #service-sales-table td.sale-amount { text-align: right; white-space: nowrap; }
+    .service-sales-scroll { overflow-x: auto; }
+</style>
+
 <div class="module-title">
     <h3>Beban Penjualan Jasa</h3>
 </div>
@@ -10,8 +22,17 @@
 
 <h4 class="module-section-title">Penjualan jasa terposting</h4>
 <p>Pendapatan setelah retur adalah pendapatan sebelum pajak dikurangi retur terposting. Selisih adalah pendapatan tersebut dikurangi beban langsung terposting di modul ini; bukan laba bersih perusahaan.</p>
-<div class="table-responsive">
+<div class="table-responsive service-sales-scroll">
     <table id="service-sales-table" class="table table-striped table-bordered table-hover" cellspacing="0" width="100%">
+        <colgroup>
+            <col class="sale-reference">
+            <col class="sale-customer">
+            <col class="sale-service">
+            <col class="sale-amount">
+            <col class="sale-amount">
+            <col class="sale-amount">
+            <col class="sale-action">
+        </colgroup>
         <thead>
             <tr>
                 <th>Penjualan</th>
@@ -174,7 +195,10 @@ $(function () {
         pageLength: 25,
         autoWidth: false,
         language: tableLanguage,
-        columnDefs: [{targets: 6, orderable: false, searchable: false}]
+        columnDefs: [
+            {targets: [3, 4, 5], className: 'sale-amount'},
+            {targets: 6, orderable: false, searchable: false}
+        ]
     });
     var historyTable = $('#service-expense-history').DataTable({
         processing: true,
