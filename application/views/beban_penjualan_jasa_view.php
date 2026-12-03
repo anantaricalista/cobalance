@@ -1,13 +1,16 @@
 <style>
-    #service-sales-table { min-width: 1320px; table-layout: fixed; }
-    #service-sales-table col.sale-reference, #service-sales-table col.sale-customer { width: 14%; }
+    #service-sales-table { width: 100%; table-layout: fixed; }
+    #service-sales-table col.sale-reference, #service-sales-table col.sale-customer { width: 12%; }
     #service-sales-table col.sale-service { width: 13%; }
     #service-sales-table col.sale-amount { width: 17%; }
-    #service-sales-table col.sale-action { width: 8%; }
+    #service-sales-table col.sale-action { width: 12%; }
     #service-sales-table th { white-space: normal; }
-    #service-sales-table td { overflow-wrap: break-word; }
-    #service-sales-table td.sale-amount { text-align: right; white-space: nowrap; }
-    .service-sales-scroll { overflow-x: auto; }
+    #service-sales-table td { overflow-wrap: anywhere; }
+    #service-sales-table td.sale-amount { text-align: right; }
+    @media (max-width: 767px) {
+        #service-sales-table { min-width: 760px; }
+        .service-sales-scroll { overflow-x: auto; }
+    }
 </style>
 
 <div class="module-title">
