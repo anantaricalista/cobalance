@@ -379,8 +379,8 @@ sebelum pembatalan. Periksa pesan yang ditampilkan.
    Isi keterangan, simpan draft, lalu posting setelah diperiksa.
 3. Utang kredit dibayar melalui **Pembayaran Utang**. Tabel penjualan dan
    riwayat beban mendukung pencarian serta halaman data; ringkasan pada baris
-   penjualan menunjukkan pendapatan sebelum pajak, retur, beban langsung, dan
-   selisih per rincian. Selisih ini bukan laba bersih perusahaan.
+   penjualan menunjukkan pendapatan sebelum pajak setelah retur terposting,
+   beban langsung, dan selisih per rincian. Selisih ini bukan laba bersih perusahaan.
 
 Tidak ada rincian pajak atau mutasi stok pada beban ini. Pembayaran terkait
 harus dibatalkan terlebih dahulu sebelum membatalkan beban terposting; beban

@@ -52,30 +52,23 @@ class Beban_penjualan_jasa_service
             $total = (int) $totalQuery->row()->jumlah;
         }
         $orders = array(0 => 't.tanggal', 1 => 'p.nama_pelanggan',
-            2 => 'd.deskripsi', 3 => 'd.nilai_sebelum_pajak', 4 => 'retur', 5 => 'beban', 6 => 'selisih');
+            2 => 'd.deskripsi', 3 => 'pendapatan_setelah_retur', 4 => 'beban', 5 => 'selisih');
         $orderBy = isset($orders[$order]) ? $orders[$order] : $orders[0];
         $direction = $direction === 'asc' ? 'ASC' : 'DESC';
-        $sql = "SELECT d.id_detail_transaksi, d.deskripsi, d.nilai_sebelum_pajak,
-            t.id_transaksi, t.nomor_transaksi, t.tanggal, p.nama_pelanggan,
-            COALESCE((SELECT SUM(rd.nilai_sebelum_pajak) FROM detail_transaksi rd
+        $retur = "COALESCE((SELECT SUM(rd.nilai_sebelum_pajak) FROM detail_transaksi rd
                 JOIN transaksi r ON r.id_perusahaan=rd.id_perusahaan AND r.id_transaksi=rd.id_transaksi
                 WHERE rd.id_perusahaan=d.id_perusahaan AND rd.id_detail_asal=d.id_detail_transaksi
-                AND r.jenis_transaksi='retur_penjualan' AND r.status='diposting'), 0) AS retur,
-            COALESCE((SELECT SUM(b.total) FROM transaksi b
+                AND r.jenis_transaksi='retur_penjualan' AND r.status='diposting'), 0)";
+        $beban = "COALESCE((SELECT SUM(b.total) FROM transaksi b
                 JOIN detail_transaksi bd ON bd.id_perusahaan=b.id_perusahaan AND bd.id_transaksi=b.id_transaksi
                 WHERE b.id_perusahaan=t.id_perusahaan AND b.id_transaksi_asal=t.id_transaksi
                 AND b.jenis_transaksi='beban_penjualan_jasa' AND b.status='diposting'
-                AND bd.id_detail_asal=d.id_detail_transaksi), 0) AS beban,
-            d.nilai_sebelum_pajak
-                - COALESCE((SELECT SUM(rd.nilai_sebelum_pajak) FROM detail_transaksi rd
-                    JOIN transaksi r ON r.id_perusahaan=rd.id_perusahaan AND r.id_transaksi=rd.id_transaksi
-                    WHERE rd.id_perusahaan=d.id_perusahaan AND rd.id_detail_asal=d.id_detail_transaksi
-                    AND r.jenis_transaksi='retur_penjualan' AND r.status='diposting'), 0)
-                - COALESCE((SELECT SUM(b.total) FROM transaksi b
-                    JOIN detail_transaksi bd ON bd.id_perusahaan=b.id_perusahaan AND bd.id_transaksi=b.id_transaksi
-                    WHERE b.id_perusahaan=t.id_perusahaan AND b.id_transaksi_asal=t.id_transaksi
-                    AND b.jenis_transaksi='beban_penjualan_jasa' AND b.status='diposting'
-                    AND bd.id_detail_asal=d.id_detail_transaksi), 0) AS selisih" .
+                AND bd.id_detail_asal=d.id_detail_transaksi), 0)";
+        $sql = "SELECT d.id_detail_transaksi, d.deskripsi,
+            t.id_transaksi, t.nomor_transaksi, t.tanggal, p.nama_pelanggan,
+            d.nilai_sebelum_pajak - " . $retur . " AS pendapatan_setelah_retur,
+            " . $beban . " AS beban,
+            d.nilai_sebelum_pajak - " . $retur . " - " . $beban . " AS selisih" .
             $from . " ORDER BY " . $orderBy . " " . $direction . ", t.id_transaksi DESC, d.id_detail_transaksi ASC
                 LIMIT " . (int) $length . " OFFSET " . (int) $start;
         $query = $this->ci->db->query($sql, $params);

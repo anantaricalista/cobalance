@@ -164,16 +164,14 @@ class Beban_penjualan_jasa extends MY_Controller
     private function sales_row($sale)
     {
         $detail = (int) $sale->id_detail_transaksi;
-        $difference = kurangi_nominal(kurangi_nominal($sale->nilai_sebelum_pajak, $sale->retur), $sale->beban);
         return array(
             '<strong>' . html_escape($sale->nomor_transaksi) . '</strong><br><span class="text-muted">'
                 . html_escape(format_tanggal_indonesia($sale->tanggal)) . '</span>',
             html_escape($sale->nama_pelanggan ?: '-'),
             html_escape($sale->deskripsi) . '<br><span class="text-muted">Rincian #' . $detail . '</span>',
-            'Rp ' . html_escape(format_nominal($sale->nilai_sebelum_pajak)),
-            'Rp ' . html_escape(format_nominal($sale->retur)),
+            'Rp ' . html_escape(format_nominal($sale->pendapatan_setelah_retur)),
             'Rp ' . html_escape(format_nominal($sale->beban)),
-            'Rp ' . html_escape(format_nominal($difference)),
+            'Rp ' . html_escape(format_nominal($sale->selisih)),
             '<button type="button" class="btn btn-primary btn-sm expense-add" data-detail="' . $detail . '">'
                 . '<i class="glyphicon glyphicon-plus" aria-hidden="true"></i> Catat beban</button>'
         );

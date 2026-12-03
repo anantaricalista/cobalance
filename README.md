@@ -319,8 +319,9 @@ rincian pajak. Posting mendebit beban dan mengkredit kas/bank, atau utang usaha
 untuk transaksi kredit dengan pemasok dan jatuh tempo. Utang dapat dibayar pada
 modul Pembayaran Utang. Tidak ada mutasi stok atau beban otomatis.
 
-Ringkasan per rincian jasa menampilkan pendapatan sebelum pajak, retur terposting,
-beban langsung terposting, dan selisihnya; selisih bukan laba bersih perusahaan.
+Ringkasan per rincian jasa menampilkan pendapatan sebelum pajak setelah retur
+terposting, beban langsung terposting, dan selisihnya; selisih bukan laba bersih
+perusahaan.
 Daftar penjualan jasa dan riwayat beban menggunakan DataTables server-side,
 memuat 25 baris per halaman (maksimal 100), serta mendukung pencarian dan
 pengurutan di database. Form beban dibuka dari aksi baris dan hanya memuat

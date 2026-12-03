@@ -9,7 +9,7 @@
 <div id="service-expense-message" role="alert" aria-live="polite"></div>
 
 <h4 class="module-section-title">Penjualan jasa terposting</h4>
-<p>Selisih adalah pendapatan sebelum pajak setelah retur terposting dikurangi beban langsung yang sudah diposting di modul ini; bukan laba bersih perusahaan.</p>
+<p>Pendapatan setelah retur adalah pendapatan sebelum pajak dikurangi retur terposting. Selisih adalah pendapatan tersebut dikurangi beban langsung terposting di modul ini; bukan laba bersih perusahaan.</p>
 <div class="table-responsive">
     <table id="service-sales-table" class="table table-striped table-bordered table-hover" cellspacing="0" width="100%">
         <thead>
@@ -17,8 +17,7 @@
                 <th>Penjualan</th>
                 <th>Pelanggan</th>
                 <th>Rincian jasa</th>
-                <th>Pendapatan sebelum pajak</th>
-                <th>Retur sebelum pajak</th>
+                <th>Pendapatan setelah retur (sebelum pajak)</th>
                 <th>Beban langsung terposting</th>
                 <th>Selisih</th>
                 <th>Aksi</th>
@@ -175,7 +174,7 @@ $(function () {
         pageLength: 25,
         autoWidth: false,
         language: tableLanguage,
-        columnDefs: [{targets: 7, orderable: false, searchable: false}]
+        columnDefs: [{targets: 6, orderable: false, searchable: false}]
     });
     var historyTable = $('#service-expense-history').DataTable({
         processing: true,
