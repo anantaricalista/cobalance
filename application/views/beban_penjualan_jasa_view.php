@@ -24,32 +24,7 @@
                 <th>Aksi</th>
             </tr>
         </thead>
-        <tbody>
-        <?php foreach ($sales as $sale): ?>
-            <?php $difference = kurangi_nominal(kurangi_nominal($sale->nilai_sebelum_pajak, $sale->retur), $sale->beban); ?>
-            <tr>
-                <td data-order="<?= html_escape($sale->tanggal . '-' . $sale->id_transaksi) ?>">
-                    <strong><?= html_escape($sale->nomor_transaksi) ?></strong><br>
-                    <span class="text-muted"><?= html_escape(format_tanggal_indonesia($sale->tanggal)) ?></span>
-                </td>
-                <td><?= html_escape($sale->nama_pelanggan ?: '-') ?></td>
-                <td>
-                    <?= html_escape($sale->deskripsi) ?><br>
-                    <span class="text-muted">Rincian #<?= (int) $sale->id_detail_transaksi ?></span>
-                </td>
-                <td data-order="<?= html_escape($sale->nilai_sebelum_pajak) ?>">Rp <?= html_escape(format_nominal($sale->nilai_sebelum_pajak)) ?></td>
-                <td data-order="<?= html_escape($sale->retur) ?>">Rp <?= html_escape(format_nominal($sale->retur)) ?></td>
-                <td data-order="<?= html_escape($sale->beban) ?>">Rp <?= html_escape(format_nominal($sale->beban)) ?></td>
-                <td data-order="<?= html_escape($difference) ?>">Rp <?= html_escape(format_nominal($difference)) ?></td>
-                <td>
-                    <button type="button" class="btn btn-primary btn-sm expense-add"
-                        data-detail="<?= (int) $sale->id_detail_transaksi ?>">
-                        <i class="glyphicon glyphicon-plus" aria-hidden="true"></i> Catat beban
-                    </button>
-                </td>
-            </tr>
-        <?php endforeach; ?>
-        </tbody>
+        <tbody></tbody>
     </table>
 </div>
 
@@ -59,39 +34,7 @@
         <thead>
             <tr><th>Tanggal</th><th>Nomor</th><th>Penjualan</th><th>Keterangan</th><th>Akun beban</th><th>Pembayaran</th><th>Jumlah</th><th>Status</th><th>Aksi</th></tr>
         </thead>
-        <tbody>
-        <?php foreach ($transactions as $item): ?>
-            <tr>
-                <td data-order="<?= html_escape($item->tanggal) ?>"><?= html_escape(format_tanggal_indonesia($item->tanggal)) ?></td>
-                <td><?= html_escape($item->nomor_transaksi) ?></td>
-                <td><?= html_escape($item->nomor_penjualan . ' - ' . $item->jasa . ' (rincian #' . $item->id_detail_asal . ')') ?></td>
-                <td><?= html_escape($item->rincian) ?></td>
-                <td><?= html_escape($item->kode_akun . ' - ' . $item->nama_akun) ?></td>
-                <td>
-                    <?= html_escape(ucfirst($item->cara_pembayaran)) ?><br>
-                    <?php if ($item->cara_pembayaran === 'tunai'): ?>
-                        <?= html_escape($item->kode_kas . ' - ' . $item->nama_kas) ?>
-                    <?php else: ?>
-                        <?= html_escape($item->nama_pemasok) ?> (jatuh tempo <?= html_escape(format_tanggal_indonesia($item->jatuh_tempo)) ?>)
-                    <?php endif; ?>
-                </td>
-                <td data-order="<?= html_escape($item->total) ?>">Rp <?= html_escape(format_nominal($item->total)) ?></td>
-                <td><?= html_escape($item->status) ?></td>
-                <td>
-                    <?php if ($item->status === 'draft'): ?>
-                        <button type="button" class="btn btn-default btn-sm expense-edit" data-id="<?= (int) $item->id_transaksi ?>">
-                            <i class="glyphicon glyphicon-pencil" aria-hidden="true"></i> Edit
-                        </button>
-                        <?php if ($this->can_post_transactions): ?>
-                            <button type="button" class="btn btn-success btn-sm expense-post" data-id="<?= (int) $item->id_transaksi ?>">Posting</button>
-                        <?php endif; ?>
-                    <?php elseif ($item->status === 'diposting' && $this->can_post_transactions): ?>
-                        <button type="button" class="btn btn-danger btn-sm expense-cancel" data-id="<?= (int) $item->id_transaksi ?>">Batalkan</button>
-                    <?php endif; ?>
-                </td>
-            </tr>
-        <?php endforeach; ?>
-        </tbody>
+        <tbody></tbody>
     </table>
 </div>
 
@@ -111,9 +54,6 @@
                             <label for="expense-sale">Rincian jasa terjual</label>
                             <select id="expense-sale" class="form-control" required>
                                 <option value="">-- Pilih jasa terjual --</option>
-                                <?php foreach ($sales as $sale): ?>
-                                    <option value="<?= (int) $sale->id_detail_transaksi ?>"><?= html_escape($sale->nomor_transaksi . ' - ' . format_tanggal_indonesia($sale->tanggal) . ' - ' . $sale->deskripsi . ' (rincian #' . $sale->id_detail_transaksi . ') - ' . $sale->nama_pelanggan) ?></option>
-                                <?php endforeach; ?>
                             </select>
                         </div>
                         <div class="form-group col-sm-4">
@@ -209,7 +149,6 @@
 
 <script>
 $(function () {
-    var transactions = <?= json_encode($transactions, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     var base = <?= json_encode(site_url('beban_penjualan_jasa')) ?>;
     var csrf = <?php if ($this->config->item('csrf_protection')): ?><?= json_encode(array('name' => $this->security->get_csrf_token_name(), 'value' => $this->security->get_csrf_hash())) ?><?php else: ?>null<?php endif; ?>;
     MoneyInput.init($('#expense-amount')[0], '');
@@ -223,16 +162,32 @@ $(function () {
         emptyTable: 'Belum ada data.',
         paginate: {first: 'Awal', last: 'Akhir', next: 'Berikutnya', previous: 'Sebelumnya'}
     };
-    $('#service-sales-table').DataTable({
+    var salesTable = $('#service-sales-table').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: base + '/ajax_sales',
+            type: 'POST',
+            data: function (data) { if (csrf) data[csrf.name] = csrf.value; },
+            error: function () { $('#service-expense-message').text('Daftar penjualan jasa gagal dimuat. Muat ulang halaman atau coba lagi.'); }
+        },
         order: [[0, 'desc']],
-        pageLength: 10,
+        pageLength: 25,
         autoWidth: false,
         language: tableLanguage,
         columnDefs: [{targets: 7, orderable: false, searchable: false}]
     });
-    $('#service-expense-history').DataTable({
+    var historyTable = $('#service-expense-history').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: base + '/ajax_history',
+            type: 'POST',
+            data: function (data) { if (csrf) data[csrf.name] = csrf.value; },
+            error: function () { $('#service-expense-message').text('Riwayat beban jasa gagal dimuat. Muat ulang halaman atau coba lagi.'); }
+        },
         order: [[0, 'desc']],
-        pageLength: 10,
+        pageLength: 25,
         autoWidth: false,
         language: tableLanguage,
         columnDefs: [{targets: 8, orderable: false, searchable: false}]
@@ -258,7 +213,15 @@ $(function () {
 
     function openNewExpense(detailId) {
         resetForm();
-        if (detailId) $('#expense-sale').val(String(detailId)).trigger('change.select2');
+        if (detailId) {
+            var row = salesTable.row($('#service-sales-table button[data-detail="' + detailId + '"]').closest('tr')).data();
+            if (row) {
+                var label = row.slice(0, 3).map(function (cell) {
+                    return $('<div>').html(cell).text().replace(/\s+/g, ' ').trim();
+                }).join(' - ');
+                $('#expense-sale').append(new Option(label, String(detailId), true, true)).trigger('change.select2');
+            }
+        }
         $('#service-expense-modal').modal('show');
     }
 
@@ -296,22 +259,32 @@ $(function () {
     });
     $('#service-expense-history').on('click', '.expense-edit', function () {
         var id = String($(this).data('id'));
-        var item = transactions.find(function (row) { return String(row.id_transaksi) === id; });
-        if (!item) return;
-        resetForm();
-        $('#expense-id').val(id);
-        $('#expense-modal-title').text('Edit draft ' + item.nomor_transaksi);
-        $('#expense-sale').val(String(item.id_detail_asal)).trigger('change.select2');
-        $('#expense-date').val(item.tanggal);
-        $('#expense-account').val(String(item.id_akun)).trigger('change.select2');
-        MoneyInput.set($('#expense-amount')[0], item.total);
-        $('#expense-payment').val(item.cara_pembayaran);
-        $('#expense-cash').val(item.id_akun_kas == null ? '' : String(item.id_akun_kas)).trigger('change.select2');
-        $('#expense-supplier').val(item.id_pemasok == null ? '' : String(item.id_pemasok));
-        $('#expense-due').val(item.jatuh_tempo || '');
-        $('#expense-description').val(item.rincian);
-        paymentChanged();
-        $('#service-expense-modal').modal('show');
+        $.ajax({url: base + '/ajax_edit/' + encodeURIComponent(id), type: 'GET', dataType: 'json'})
+            .done(function (response) {
+                var item = response.data;
+                if (!item) return;
+                resetForm();
+                $('#expense-id').val(id);
+                $('#expense-modal-title').text('Edit draft ' + item.nomor_transaksi);
+                var label = [item.nomor_penjualan, item.tanggal_penjualan, item.jasa,
+                    'rincian #' + item.id_detail_asal, item.nama_pelanggan || ''].join(' - ');
+                $('#expense-sale').append(new Option(label, String(item.id_detail_asal), true, true)).trigger('change.select2');
+                $('#expense-date').val(item.tanggal);
+                $('#expense-account').val(String(item.id_akun)).trigger('change.select2');
+                MoneyInput.set($('#expense-amount')[0], item.total);
+                $('#expense-payment').val(item.cara_pembayaran);
+                $('#expense-cash').val(item.id_akun_kas == null ? '' : String(item.id_akun_kas)).trigger('change.select2');
+                $('#expense-supplier').val(item.id_pemasok == null ? '' : String(item.id_pemasok));
+                $('#expense-due').val(item.jatuh_tempo || '');
+                $('#expense-description').val(item.rincian);
+                paymentChanged();
+                $('#service-expense-modal').modal('show');
+            })
+            .fail(function (xhr) {
+                var message = xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : 'Draft beban gagal dibaca.';
+                $('#service-expense-message').empty().append($('<div class="alert alert-danger">').text(message));
+                window.scrollTo(0, 0);
+            });
     });
     $('#service-expense-history').on('click', '.expense-post', function () {
         if (confirm('Posting beban jasa ini?')) request('posting', {id: $(this).data('id')});

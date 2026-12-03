@@ -13,10 +13,49 @@ class Beban_penjualan_jasa_service
         $this->ci->load->library('transaksi_service');
     }
 
-    public function jasa_terjual()
+    public function sales_datatable($search, $order, $direction, $start, $length)
     {
         $company = $this->company();
-        $query = $this->ci->db->query("SELECT d.id_detail_transaksi, d.deskripsi, d.nilai_sebelum_pajak,
+        $where = "t.id_perusahaan=? AND t.jenis_transaksi='penjualan' AND t.status='diposting'
+            AND pr.tipe_produk='jasa'
+            AND EXISTS (SELECT 1 FROM transaksi_jurnal tj
+                WHERE tj.id_perusahaan=t.id_perusahaan AND tj.id_transaksi=t.id_transaksi
+                AND tj.jenis_jurnal='posting')";
+        $params = array($company);
+        $search = trim($search);
+        if ($search !== '') {
+            $where .= " AND (t.nomor_transaksi LIKE ? ESCAPE '!' OR p.nama_pelanggan LIKE ? ESCAPE '!'
+                OR d.deskripsi LIKE ? ESCAPE '!' OR CAST(d.id_detail_transaksi AS CHAR) LIKE ? ESCAPE '!')";
+            $like = '%' . $this->ci->db->escape_like_str($search) . '%';
+            $params = array_merge($params, array($like, $like, $like, $like));
+        }
+        $from = " FROM detail_transaksi d
+            JOIN transaksi t ON t.id_perusahaan=d.id_perusahaan AND t.id_transaksi=d.id_transaksi
+            JOIN produk pr ON pr.id_perusahaan=d.id_perusahaan AND pr.id_produk=d.id_produk
+            LEFT JOIN pelanggan p ON p.id_perusahaan=t.id_perusahaan AND p.id_pelanggan=t.id_pelanggan
+            WHERE " . $where;
+        $count = $this->ci->db->query('SELECT COUNT(*) AS jumlah' . $from, $params);
+        $this->ok($count);
+        $filtered = (int) $count->row()->jumlah;
+        if ($search === '') {
+            $total = $filtered;
+        } else {
+            $totalQuery = $this->ci->db->query("SELECT COUNT(*) AS jumlah FROM detail_transaksi d
+                JOIN transaksi t ON t.id_perusahaan=d.id_perusahaan AND t.id_transaksi=d.id_transaksi
+                JOIN produk pr ON pr.id_perusahaan=d.id_perusahaan AND pr.id_produk=d.id_produk
+                WHERE t.id_perusahaan=? AND t.jenis_transaksi='penjualan' AND t.status='diposting'
+                    AND pr.tipe_produk='jasa'
+                    AND EXISTS (SELECT 1 FROM transaksi_jurnal tj
+                        WHERE tj.id_perusahaan=t.id_perusahaan AND tj.id_transaksi=t.id_transaksi
+                        AND tj.jenis_jurnal='posting')", array($company));
+            $this->ok($totalQuery);
+            $total = (int) $totalQuery->row()->jumlah;
+        }
+        $orders = array(0 => 't.tanggal', 1 => 'p.nama_pelanggan',
+            2 => 'd.deskripsi', 3 => 'd.nilai_sebelum_pajak', 4 => 'retur', 5 => 'beban', 6 => 'selisih');
+        $orderBy = isset($orders[$order]) ? $orders[$order] : $orders[0];
+        $direction = $direction === 'asc' ? 'ASC' : 'DESC';
+        $sql = "SELECT d.id_detail_transaksi, d.deskripsi, d.nilai_sebelum_pajak,
             t.id_transaksi, t.nomor_transaksi, t.tanggal, p.nama_pelanggan,
             COALESCE((SELECT SUM(rd.nilai_sebelum_pajak) FROM detail_transaksi rd
                 JOIN transaksi r ON r.id_perusahaan=rd.id_perusahaan AND r.id_transaksi=rd.id_transaksi
@@ -26,40 +65,94 @@ class Beban_penjualan_jasa_service
                 JOIN detail_transaksi bd ON bd.id_perusahaan=b.id_perusahaan AND bd.id_transaksi=b.id_transaksi
                 WHERE b.id_perusahaan=t.id_perusahaan AND b.id_transaksi_asal=t.id_transaksi
                 AND b.jenis_transaksi='beban_penjualan_jasa' AND b.status='diposting'
-                AND bd.id_detail_asal=d.id_detail_transaksi), 0) AS beban
-            FROM detail_transaksi d
-            JOIN transaksi t ON t.id_perusahaan=d.id_perusahaan AND t.id_transaksi=d.id_transaksi
-            JOIN produk pr ON pr.id_perusahaan=d.id_perusahaan AND pr.id_produk=d.id_produk
-            LEFT JOIN pelanggan p ON p.id_perusahaan=t.id_perusahaan AND p.id_pelanggan=t.id_pelanggan
-            WHERE t.id_perusahaan=? AND t.jenis_transaksi='penjualan' AND t.status='diposting'
-                AND pr.tipe_produk='jasa'
-                AND EXISTS (SELECT 1 FROM transaksi_jurnal tj
-                    WHERE tj.id_perusahaan=t.id_perusahaan AND tj.id_transaksi=t.id_transaksi
-                    AND tj.jenis_jurnal='posting')
-            ORDER BY t.tanggal DESC, t.id_transaksi DESC, d.id_detail_transaksi", array($company));
+                AND bd.id_detail_asal=d.id_detail_transaksi), 0) AS beban,
+            d.nilai_sebelum_pajak
+                - COALESCE((SELECT SUM(rd.nilai_sebelum_pajak) FROM detail_transaksi rd
+                    JOIN transaksi r ON r.id_perusahaan=rd.id_perusahaan AND r.id_transaksi=rd.id_transaksi
+                    WHERE rd.id_perusahaan=d.id_perusahaan AND rd.id_detail_asal=d.id_detail_transaksi
+                    AND r.jenis_transaksi='retur_penjualan' AND r.status='diposting'), 0)
+                - COALESCE((SELECT SUM(b.total) FROM transaksi b
+                    JOIN detail_transaksi bd ON bd.id_perusahaan=b.id_perusahaan AND bd.id_transaksi=b.id_transaksi
+                    WHERE b.id_perusahaan=t.id_perusahaan AND b.id_transaksi_asal=t.id_transaksi
+                    AND b.jenis_transaksi='beban_penjualan_jasa' AND b.status='diposting'
+                    AND bd.id_detail_asal=d.id_detail_transaksi), 0) AS selisih" .
+            $from . " ORDER BY " . $orderBy . " " . $direction . ", t.id_transaksi DESC, d.id_detail_transaksi ASC
+                LIMIT " . (int) $length . " OFFSET " . (int) $start;
+        $query = $this->ci->db->query($sql, $params);
         $this->ok($query);
-        return $query->result();
+        return array('total' => $total, 'filtered' => $filtered, 'rows' => $query->result());
     }
 
-    public function daftar()
+    public function expenses_datatable($search, $order, $direction, $start, $length)
     {
         $company = $this->company();
-        $query = $this->ci->db->query("SELECT t.id_transaksi, t.nomor_transaksi, t.tanggal, t.status, t.total,
-            t.cara_pembayaran, t.id_akun_kas, t.id_pemasok, t.jatuh_tempo,
-            s.nomor_transaksi AS nomor_penjualan, d.id_detail_asal, d.id_akun, sd.deskripsi AS jasa,
-            d.deskripsi AS rincian, a.kode_akun, a.nama_akun,
-            k.kode_akun AS kode_kas, k.nama_akun AS nama_kas, p.nama_pemasok
-            FROM transaksi t
+        $baseFrom = " FROM transaksi t
             JOIN transaksi s ON s.id_perusahaan=t.id_perusahaan AND s.id_transaksi=t.id_transaksi_asal
             JOIN detail_transaksi d ON d.id_perusahaan=t.id_perusahaan AND d.id_transaksi=t.id_transaksi
             JOIN detail_transaksi sd ON sd.id_perusahaan=d.id_perusahaan AND sd.id_detail_transaksi=d.id_detail_asal
             JOIN akun a ON a.id_perusahaan=d.id_perusahaan AND a.id_akun=d.id_akun
             LEFT JOIN akun k ON k.id_perusahaan=t.id_perusahaan AND k.id_akun=t.id_akun_kas
             LEFT JOIN pemasok p ON p.id_perusahaan=t.id_perusahaan AND p.id_pemasok=t.id_pemasok
-            WHERE t.id_perusahaan=? AND t.jenis_transaksi='beban_penjualan_jasa'
-            ORDER BY t.tanggal DESC, t.id_transaksi DESC", array($company));
+            LEFT JOIN pelanggan c ON c.id_perusahaan=s.id_perusahaan AND c.id_pelanggan=s.id_pelanggan
+            WHERE t.id_perusahaan=? AND t.jenis_transaksi='beban_penjualan_jasa'";
+        $from = $baseFrom;
+        $params = array($company);
+        $search = trim($search);
+        if ($search !== '') {
+            $from .= " AND (t.nomor_transaksi LIKE ? ESCAPE '!' OR s.nomor_transaksi LIKE ? ESCAPE '!'
+                OR d.deskripsi LIKE ? ESCAPE '!' OR sd.deskripsi LIKE ? ESCAPE '!'
+                OR a.kode_akun LIKE ? ESCAPE '!' OR a.nama_akun LIKE ? ESCAPE '!'
+                OR p.nama_pemasok LIKE ? ESCAPE '!' OR t.status LIKE ? ESCAPE '!'
+                OR t.cara_pembayaran LIKE ? ESCAPE '!')";
+            $like = '%' . $this->ci->db->escape_like_str($search) . '%';
+            $params = array_merge($params, array_fill(0, 9, $like));
+        }
+        $count = $this->ci->db->query('SELECT COUNT(*) AS jumlah' . $from, $params);
+        $this->ok($count);
+        $filtered = (int) $count->row()->jumlah;
+        if ($search === '') {
+            $total = $filtered;
+        } else {
+            $totalQuery = $this->ci->db->query('SELECT COUNT(*) AS jumlah' . $baseFrom, array($company));
+            $this->ok($totalQuery);
+            $total = (int) $totalQuery->row()->jumlah;
+        }
+        $orders = array(0 => 't.tanggal', 1 => 't.nomor_transaksi', 2 => 's.nomor_transaksi',
+            3 => 'd.deskripsi', 4 => 'a.kode_akun', 5 => 't.cara_pembayaran',
+            6 => 't.total', 7 => 't.status');
+        $orderBy = isset($orders[$order]) ? $orders[$order] : $orders[0];
+        $direction = $direction === 'asc' ? 'ASC' : 'DESC';
+        $query = $this->ci->db->query("SELECT t.id_transaksi, t.nomor_transaksi, t.tanggal, t.status, t.total,
+            t.cara_pembayaran, t.id_akun_kas, t.id_pemasok, t.jatuh_tempo,
+            s.nomor_transaksi AS nomor_penjualan, s.tanggal AS tanggal_penjualan,
+            s.id_pelanggan, d.id_detail_asal, d.id_akun, sd.deskripsi AS jasa,
+            d.deskripsi AS rincian, a.kode_akun, a.nama_akun,
+            k.kode_akun AS kode_kas, k.nama_akun AS nama_kas, p.nama_pemasok,
+            c.nama_pelanggan" . $from . "
+            ORDER BY " . $orderBy . " " . $direction . ", t.id_transaksi DESC
+            LIMIT " . (int) $length . " OFFSET " . (int) $start, $params);
         $this->ok($query);
-        return $query->result();
+        return array('total' => $total, 'filtered' => $filtered, 'rows' => $query->result());
+    }
+
+    public function draft($id)
+    {
+        $this->id($id);
+        $company = $this->company();
+        $query = $this->ci->db->query("SELECT t.id_transaksi, t.nomor_transaksi, t.tanggal, t.status, t.total,
+            t.cara_pembayaran, t.id_akun_kas, t.id_pemasok, t.jatuh_tempo,
+            s.nomor_transaksi AS nomor_penjualan, s.tanggal AS tanggal_penjualan,
+            s.id_pelanggan, d.id_detail_asal, d.id_akun, sd.deskripsi AS jasa,
+            d.deskripsi AS rincian, c.nama_pelanggan
+            FROM transaksi t
+            JOIN transaksi s ON s.id_perusahaan=t.id_perusahaan AND s.id_transaksi=t.id_transaksi_asal
+            JOIN detail_transaksi d ON d.id_perusahaan=t.id_perusahaan AND d.id_transaksi=t.id_transaksi
+            JOIN detail_transaksi sd ON sd.id_perusahaan=d.id_perusahaan AND sd.id_detail_transaksi=d.id_detail_asal
+            LEFT JOIN pelanggan c ON c.id_perusahaan=s.id_perusahaan AND c.id_pelanggan=s.id_pelanggan
+            WHERE t.id_perusahaan=? AND t.id_transaksi=? AND t.jenis_transaksi='beban_penjualan_jasa'
+                AND t.status='draft' LIMIT 1", array($company, $id));
+        $this->ok($query);
+        return $query->row();
     }
 
     public function simpan($id, $tanggal, array $data)

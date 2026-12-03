@@ -371,13 +371,16 @@ sebelum pembatalan. Periksa pesan yang ditampilkan.
 
 **Menu:** Transaksi → Beban Penjualan Jasa.
 
-1. Pilih rincian jasa pada penjualan terposting; masukkan biaya **baru** yang
-   belum dicatat di modul lain dan pilih akun beban.
+1. Cari penjualan jasa yang sudah diposting pada tabel, lalu pilih **Catat
+   beban** pada baris yang sesuai. Formulir terbuka sebagai modal dengan
+   rincian jasa terpilih. Masukkan biaya **baru** yang belum dicatat di modul
+   lain dan pilih akun beban.
 2. Untuk tunai pilih akun kas/bank; untuk kredit pilih pemasok dan jatuh tempo.
    Isi keterangan, simpan draft, lalu posting setelah diperiksa.
-3. Utang kredit dibayar melalui **Pembayaran Utang**. Ringkasan menunjukkan
-   pendapatan sebelum pajak, retur, beban langsung, dan selisih per rincian.
-   Selisih ini bukan laba bersih perusahaan.
+3. Utang kredit dibayar melalui **Pembayaran Utang**. Tabel penjualan dan
+   riwayat beban mendukung pencarian serta halaman data; ringkasan pada baris
+   penjualan menunjukkan pendapatan sebelum pajak, retur, beban langsung, dan
+   selisih per rincian. Selisih ini bukan laba bersih perusahaan.
 
 Tidak ada rincian pajak atau mutasi stok pada beban ini. Pembayaran terkait
 harus dibatalkan terlebih dahulu sebelum membatalkan beban terposting; beban
